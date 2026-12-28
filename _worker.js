@@ -1,10 +1,12 @@
 import { connect } from 'cloudflare:sockets';
 const 默认SOCKS5白名单 = ['*tapecontent.net', '*cloudatacdn.com', '*loadshare.org', '*cdn-centaurus.com', 'scholar.google.com'];
 const Pages静态页面 = 'https://edt-pages.github.io';
+// Shared resolver cache only; credentials and request configuration remain request-scoped.
+const 反代解析共享状态 = { proxyIP: null, addresses: null, nextIndex: 0 };
 ///////////////////////////////////////////////////////主程序入口///////////////////////////////////////////////
 export default {
     async fetch(request, env, ctx) {
-        const 请求状态 = { config_JSON: null, 反代IP: '', 启用SOCKS5反代: null, 启用SOCKS5全局反代: false, 我的SOCKS5账号: '', parsedSocks5Address: {}, 缓存反代IP: null, 缓存反代解析数组: null, 缓存反代数组索引: 0, 启用反代兜底: true, SOCKS5白名单: [...默认SOCKS5白名单] };
+        const 请求状态 = { config_JSON: null, 反代IP: '', 启用SOCKS5反代: null, 启用SOCKS5全局反代: false, 我的SOCKS5账号: '', parsedSocks5Address: {}, 启用反代兜底: true, SOCKS5白名单: [...默认SOCKS5白名单] };
         const url = new URL(request.url);
         const UA = request.headers.get('User-Agent') || 'null';
         const upgradeHeader = request.headers.get('Upgrade');
@@ -524,7 +526,7 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
         let remoteSock;
         if (所有反代数组 && 所有反代数组.length > 0) {
             for (let i = 0; i < 所有反代数组.length; i++) {
-                const 反代数组索引 = (请求状态.缓存反代数组索引 + i) % 所有反代数组.length;
+                const 反代数组索引 = (反代解析共享状态.nextIndex + i) % 所有反代数组.length;
                 const [反代地址, 反代端口] = 所有反代数组[反代数组索引];
                 try {
                     console.log(`[反代连接] 尝试连接到: ${反代地址}:${反代端口} (索引: ${反代数组索引})`);
@@ -538,7 +540,7 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
                     await testWriter.write(data);
                     testWriter.releaseLock();
                     console.log(`[反代连接] 成功连接到: ${反代地址}:${反代端口}`);
-                    请求状态.缓存反代数组索引 = 反代数组索引;
+                    反代解析共享状态.nextIndex = 反代数组索引;
                     return remoteSock;
                 } catch (err) {
                     console.log(`[反代连接] 连接失败: ${反代地址}:${反代端口}, 错误: ${err.message}`);
@@ -2216,7 +2218,7 @@ function sha224(s) {
 }
 
 async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com', UUID = '00000000-0000-4000-8000-000000000000', 请求状态) {
-    if (!请求状态.缓存反代IP || !请求状态.缓存反代解析数组 || 请求状态.缓存反代IP !== proxyIP) {
+    if (!反代解析共享状态.proxyIP || !反代解析共享状态.addresses || 反代解析共享状态.proxyIP !== proxyIP) {
         proxyIP = proxyIP.toLowerCase();
 
         function 解析地址端口字符串(str) {
@@ -2306,11 +2308,11 @@ async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com',
         let 随机种子 = [...(目标根域名 + UUID)].reduce((a, c) => a + c.charCodeAt(0), 0);
         console.log(`[反代解析] 随机种子: ${随机种子}\n目标站点: ${目标根域名}`)
         const 洗牌后 = [...排序后数组].sort(() => (随机种子 = (随机种子 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5);
-        请求状态.缓存反代解析数组 = 洗牌后.slice(0, 8);
-        console.log(`[反代解析] 解析完成 总数: ${请求状态.缓存反代解析数组.length}个\n${请求状态.缓存反代解析数组.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
-        请求状态.缓存反代IP = proxyIP;
-    } else console.log(`[反代解析] 读取缓存 总数: ${请求状态.缓存反代解析数组.length}个\n${请求状态.缓存反代解析数组.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
-    return 请求状态.缓存反代解析数组;
+        反代解析共享状态.addresses = 洗牌后.slice(0, 8);
+        console.log(`[反代解析] 解析完成 总数: ${反代解析共享状态.addresses.length}个\n${反代解析共享状态.addresses.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
+        反代解析共享状态.proxyIP = proxyIP;
+    } else console.log(`[反代解析] 读取缓存 总数: ${反代解析共享状态.addresses.length}个\n${反代解析共享状态.addresses.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
+    return 反代解析共享状态.addresses;
 }
 
 async function SOCKS5可用性验证(代理协议 = 'socks5', 代理参数) {
