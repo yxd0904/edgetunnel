@@ -572,7 +572,7 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
             newSocket = await httpConnect(host, portNum, rawData, 请求状态.parsedSocks5Address);
         } else {
             console.log(`[反代连接] 代理到: ${host}:${portNum}`);
-            const 所有反代数组 = await 解析地址端口(请求状态.反代IP, host, yourUUID, 请求状态);
+            const 所有反代数组 = await 解析地址端口(请求状态.反代IP, host, yourUUID);
             newSocket = await connectDirect(atob('UFJPWFlJUC50cDEuMDkwMjI3Lnh5eg=='), 1, rawData, 所有反代数组, 请求状态.启用反代兜底);
         }
         remoteConnWrapper.socket = newSocket;
@@ -2217,7 +2217,7 @@ function sha224(s) {
     return hex;
 }
 
-async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com', UUID = '00000000-0000-4000-8000-000000000000', 请求状态) {
+async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com', UUID = '00000000-0000-4000-8000-000000000000') {
     if (!反代解析共享状态.proxyIP || !反代解析共享状态.addresses || 反代解析共享状态.proxyIP !== proxyIP) {
         proxyIP = proxyIP.toLowerCase();
 
