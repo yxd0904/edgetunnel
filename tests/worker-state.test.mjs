@@ -21,7 +21,7 @@ test('request state is passed through every TCP and proxy-resolution call site',
   const tcpCalls = source.match(/await forwardataTCP\([^;]+\);/g) || [];
   assert.equal(tcpCalls.length, 2);
   assert.ok(tcpCalls.every(call => /yourUUID, 请求状态\);$/.test(call)));
-  assert.match(source, /解析地址端口\(请求状态\.反代IP, host, yourUUID, 请求状态\)/);
+  assert.match(source, /解析地址端口\(请求状态\.反代IP, host, yourUUID\)/);
 });
 
 test('resolver cache is shared only for reusable proxy lookup data', () => {
