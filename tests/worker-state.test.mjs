@@ -7,6 +7,7 @@ const source = await readFile(new URL('../_worker.js', import.meta.url), 'utf8')
 test('mutable request state is not declared at module scope', () => {
   assert.doesNotMatch(source, /^(?:let|var)\s/m);
   assert.match(source, /const 请求状态 = \{ config_JSON: null/);
+  assert.doesNotMatch(source, /const 请求状态 = \{[^}]*缓存反代/);
 });
 
 test('each fetch creates and passes its own request state', () => {
@@ -21,6 +22,13 @@ test('request state is passed through every TCP and proxy-resolution call site',
   assert.equal(tcpCalls.length, 2);
   assert.ok(tcpCalls.every(call => /yourUUID, 请求状态\);$/.test(call)));
   assert.match(source, /解析地址端口\(请求状态\.反代IP, host, yourUUID, 请求状态\)/);
+});
+
+test('resolver cache is shared only for reusable proxy lookup data', () => {
+  assert.match(source, /const 反代解析共享状态 = \{ proxyIP: null, addresses: null, nextIndex: 0 \}/);
+  assert.match(source, /反代解析共享状态\.addresses = 洗牌后\.slice\(0, 8\)/);
+  assert.match(source, /反代解析共享状态\.nextIndex = 反代数组索引/);
+  assert.doesNotMatch(source, /请求状态\.缓存反代/);
 });
 
 test('SOCKS connection helpers receive credentials explicitly', () => {
