@@ -92,11 +92,11 @@ export default {
                         return new Response(JSON.stringify(检测代理响应, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                     }
 
-                    请求状态.config_JSON = await 读取config_JSON(env, host, userID);
+                    请求状态.config_JSON = await 读取config_JSON(env, host, userID, false, 请求状态);
 
                     if (访问路径 === 'admin/init') {// 重置配置为默认值
                         try {
-                            请求状态.config_JSON = await 读取config_JSON(env, host, userID, true);
+                            请求状态.config_JSON = await 读取config_JSON(env, host, userID, true, 请求状态);
                             ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Init_Config', 请求状态.config_JSON));
                             请求状态.config_JSON.init = '配置已重置为默认值';
                             return new Response(JSON.stringify(请求状态.config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
@@ -191,7 +191,7 @@ export default {
                 } else if (访问路径 === 'sub') {//处理订阅请求
                     const 订阅TOKEN = await MD5MD5(host + userID);
                     if (url.searchParams.get('token') === 订阅TOKEN) {
-                        请求状态.config_JSON = await 读取config_JSON(env, host, userID);
+                        请求状态.config_JSON = await 读取config_JSON(env, host, userID, false, 请求状态);
                         ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Get_SUB', 请求状态.config_JSON));
                         const ua = UA.toLowerCase();
                         const expire = 4102329600;//2099-12-31 到期时间
