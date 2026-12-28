@@ -92,11 +92,11 @@ export default {
                         return new Response(JSON.stringify(检测代理响应, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                     }
 
-                    请求状态.config_JSON = await 读取请求状态.config_JSON(env, host, userID);
+                    请求状态.config_JSON = await 读取config_JSON(env, host, userID);
 
                     if (访问路径 === 'admin/init') {// 重置配置为默认值
                         try {
-                            请求状态.config_JSON = await 读取请求状态.config_JSON(env, host, userID, true);
+                            请求状态.config_JSON = await 读取config_JSON(env, host, userID, true);
                             ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Init_Config', 请求状态.config_JSON));
                             请求状态.config_JSON.init = '配置已重置为默认值';
                             return new Response(JSON.stringify(请求状态.config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
@@ -191,7 +191,7 @@ export default {
                 } else if (访问路径 === 'sub') {//处理订阅请求
                     const 订阅TOKEN = await MD5MD5(host + userID);
                     if (url.searchParams.get('token') === 订阅TOKEN) {
-                        请求状态.config_JSON = await 读取请求状态.config_JSON(env, host, userID);
+                        请求状态.config_JSON = await 读取config_JSON(env, host, userID);
                         ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Get_SUB', 请求状态.config_JSON));
                         const ua = UA.toLowerCase();
                         const expire = 4102329600;//2099-12-31 到期时间
@@ -234,7 +234,7 @@ export default {
                         let 订阅内容 = '';
                         if (订阅类型 === 'mixed') {
                             const TLS分片参数 = 请求状态.config_JSON.TLS分片 == 'Shadowrocket' ? `&fragment=${encodeURIComponent('1,40-60,30-50,tlshello')}` : 请求状态.config_JSON.TLS分片 == 'Happ' ? `&fragment=${encodeURIComponent('3,1,tlshello')}` : '';
-                            let 完整优选IP = [], 其他节点LINK = '', 请求状态.反代IP池 = [];
+                            let 完整优选IP = [], 其他节点LINK = '', 反代IP池 = [];
 
                             if (!url.searchParams.has('sub') && 请求状态.config_JSON.优选订阅生成.local) { // 本地生成订阅
                                 const 完整优选列表 = 请求状态.config_JSON.优选订阅生成.本地IP库.随机IP ? (await 生成随机IP(request, 请求状态.config_JSON.优选订阅生成.本地IP库.随机数量, 请求状态.config_JSON.优选订阅生成.本地IP库.指定端口))[0] : await env.KV.get('ADD.txt') ? await 整理成数组(await env.KV.get('ADD.txt')) : (await 生成随机IP(request, 请求状态.config_JSON.优选订阅生成.本地IP库.随机数量, 请求状态.config_JSON.优选订阅生成.本地IP库.指定端口))[0];
@@ -245,8 +245,8 @@ export default {
                                     } else {
                                         const subMatch = 元素.match(/sub\s*=\s*([^\s&#]+)/i);
                                         if (subMatch && subMatch[1].trim().includes('.')) {
-                                            const 优选IP作为请求状态.反代IP = 元素.toLowerCase().includes('proxyip=true');
-                                            if (优选IP作为请求状态.反代IP) 优选API.push('sub://' + subMatch[1].trim() + "?proxyip=true" + (元素.includes('#') ? ('#' + 元素.split('#')[1]) : ''));
+                                            const 优选IP作为反代IP = 元素.toLowerCase().includes('proxyip=true');
+                                            if (优选IP作为反代IP) 优选API.push('sub://' + subMatch[1].trim() + "?proxyip=true" + (元素.includes('#') ? ('#' + 元素.split('#')[1]) : ''));
                                             else 优选API.push('sub://' + subMatch[1].trim() + (元素.includes('#') ? ('#' + 元素.split('#')[1]) : ''));
                                         } else if (元素.toLowerCase().startsWith('https://')) {
                                             优选API.push(元素);
@@ -264,7 +264,7 @@ export default {
                                 const 合并其他节点数组 = [...new Set(其他节点.concat(请求优选API内容[1]))];
                                 其他节点LINK = 合并其他节点数组.length > 0 ? 合并其他节点数组.join('\n') + '\n' : '';
                                 const 优选API的IP = 请求优选API内容[0];
-                                请求状态.反代IP池 = 请求优选API内容[3] || [];
+                                反代IP池 = 请求优选API内容[3] || [];
                                 完整优选IP = [...new Set(优选IP.concat(优选API的IP))];
                             } else { // 优选订阅生成器
                                 let 优选订阅生成器HOST = url.searchParams.get('sub') || 请求状态.config_JSON.优选订阅生成.SUB;
@@ -296,9 +296,9 @@ export default {
                                 }
 
                                 let 完整节点路径 = 请求状态.config_JSON.完整节点路径;
-                                if (请求状态.反代IP池.length > 0) {
-                                    const 匹配到的请求状态.反代IP = 请求状态.反代IP池.find(p => p.includes(节点地址));
-                                    if (匹配到的请求状态.反代IP) 完整节点路径 = (`${请求状态.config_JSON.PATH}/proxyip=${匹配到的请求状态.反代IP}`).replace(/\/\//g, '/') + (请求状态.config_JSON.启用0RTT ? '?ed=2560' : '');
+                                if (反代IP池.length > 0) {
+                                    const 匹配到的反代IP = 反代IP池.find(p => p.includes(节点地址));
+                                    if (匹配到的反代IP) 完整节点路径 = (`${请求状态.config_JSON.PATH}/proxyip=${匹配到的反代IP}`).replace(/\/\//g, '/') + (请求状态.config_JSON.启用0RTT ? '?ed=2560' : '');
                                 }
                                 if (isLoonOrSurge) 完整节点路径 = 完整节点路径.replace(/,/g, '%2C');
 
@@ -518,7 +518,7 @@ function 解析魏烈思请求(chunk, token) {
     return { hasError: false, addressType, port, hostname, isUDP, rawIndex: addrValIdx + addrLen, version };
 }
 async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnWrapper, yourUUID, 请求状态) {
-    console.log(`[TCP转发] 目标: ${host}:${portNum} | 请求状态.反代IP: ${请求状态.反代IP} | 反代兜底: ${请求状态.启用反代兜底 ? '是' : '否'} | 反代类型: ${请求状态.启用SOCKS5反代 || 'proxyip'} | 全局: ${请求状态.启用SOCKS5全局反代 ? '是' : '否'}`);
+    console.log(`[TCP转发] 目标: ${host}:${portNum} | 反代IP: ${请求状态.反代IP} | 反代兜底: ${请求状态.启用反代兜底 ? '是' : '否'} | 反代类型: ${请求状态.启用SOCKS5反代 || 'proxyip'} | 全局: ${请求状态.启用SOCKS5全局反代 ? '是' : '否'}`);
 
     async function connectDirect(address, port, data, 所有反代数组 = null, 反代兜底 = true) {
         let remoteSock;
@@ -556,7 +556,7 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
             return remoteSock;
         } else {
             closeSocketQuietly(ws);
-            throw new Error('[反代连接] 所有反代连接失败，且未请求状态.启用反代兜底，连接终止。');
+            throw new Error('[反代连接] 所有反代连接失败，且未启用反代兜底，连接终止。');
         }
     }
 
@@ -578,8 +578,8 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
         connectStreams(newSocket, ws, respHeader, null);
     }
 
-    const 验证请求状态.SOCKS5白名单 = (addr) => 请求状态.SOCKS5白名单.some(p => new RegExp(`^${p.replace(/\*/g, '.*')}$`, 'i').test(addr));
-    if (请求状态.启用SOCKS5反代 && (请求状态.启用SOCKS5全局反代 || 验证请求状态.SOCKS5白名单(host))) {
+    const 验证SOCKS5白名单 = (addr) => 请求状态.SOCKS5白名单.some(p => new RegExp(`^${p.replace(/\*/g, '.*')}$`, 'i').test(addr));
+    if (请求状态.启用SOCKS5反代 && (请求状态.启用SOCKS5全局反代 || 验证SOCKS5白名单(host))) {
         console.log(`[TCP转发] 启用 SOCKS5/HTTP 全局代理`);
         try {
             await connecttoPry();
