@@ -1,0 +1,20 @@
+name: Worker checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [optimize/security-stability-20261228]
+permissions:
+  contents: read
+jobs:
+  syntax-and-state-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker JavaScript syntax
+        run: node --input-type=module --check < _worker.js
+      - name: Run request-state regression checks
+        run: node --test tests/worker-state.test.mjs

@@ -1,11 +1,10 @@
 import { connect } from 'cloudflare:sockets';
-let config_JSON, 反代IP = '', 启用SOCKS5反代 = null, 启用SOCKS5全局反代 = false, 我的SOCKS5账号 = '', parsedSocks5Address = {};
-let 缓存反代IP, 缓存反代解析数组, 缓存反代数组索引 = 0, 启用反代兜底 = true;
-let SOCKS5白名单 = ['*tapecontent.net', '*cloudatacdn.com', '*loadshare.org', '*cdn-centaurus.com', 'scholar.google.com'];
+const 默认SOCKS5白名单 = ['*tapecontent.net', '*cloudatacdn.com', '*loadshare.org', '*cdn-centaurus.com', 'scholar.google.com'];
 const Pages静态页面 = 'https://edt-pages.github.io';
 ///////////////////////////////////////////////////////主程序入口///////////////////////////////////////////////
 export default {
     async fetch(request, env, ctx) {
+        const 请求状态 = { config_JSON: null, 反代IP: '', 启用SOCKS5反代: null, 启用SOCKS5全局反代: false, 我的SOCKS5账号: '', parsedSocks5Address: {}, 缓存反代IP: null, 缓存反代解析数组: null, 缓存反代数组索引: 0, 启用反代兜底: true, SOCKS5白名单: [...默认SOCKS5白名单] };
         const url = new URL(request.url);
         const UA = request.headers.get('User-Agent') || 'null';
         const upgradeHeader = request.headers.get('Upgrade');
@@ -19,11 +18,11 @@ export default {
         const host = hosts[0];
         if (env.PROXYIP) {
             const proxyIPs = await 整理成数组(env.PROXYIP);
-            反代IP = proxyIPs[Math.floor(Math.random() * proxyIPs.length)];
-            启用反代兜底 = false;
-        } else 反代IP = (request.cf.colo + '.PrOxYIp.CmLiUsSsS.nEt').toLowerCase();
+            请求状态.反代IP = proxyIPs[Math.floor(Math.random() * proxyIPs.length)];
+            请求状态.启用反代兜底 = false;
+        } else 请求状态.反代IP = (request.cf.colo + '.PrOxYIp.CmLiUsSsS.nEt').toLowerCase();
         const 访问IP = request.headers.get('X-Real-IP') || request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || request.headers.get('True-Client-IP') || request.headers.get('Fly-Client-IP') || request.headers.get('X-Appengine-Remote-Addr') || request.headers.get('X-Forwarded-For') || request.headers.get('X-Real-IP') || request.headers.get('X-Cluster-Client-IP') || request.cf?.clientTcpRtt || '未知IP';
-        if (env.GO2SOCKS5) SOCKS5白名单 = await 整理成数组(env.GO2SOCKS5);
+        if (env.GO2SOCKS5) 请求状态.SOCKS5白名单 = await 整理成数组(env.GO2SOCKS5);
         if (!upgradeHeader || upgradeHeader !== 'websocket') {
             if (url.protocol === 'http:') return Response.redirect(url.href.replace(`http://${url.hostname}`, `https://${url.hostname}`), 301);
             if (!管理员密码) return fetch(Pages静态页面 + '/noADMIN').then(r => { const headers = new Headers(r.headers); headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate'); headers.set('Pragma', 'no-cache'); headers.set('Expires', '0'); return new Response(r.body, { status: 404, statusText: r.statusText, headers }); });
@@ -93,14 +92,14 @@ export default {
                         return new Response(JSON.stringify(检测代理响应, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                     }
 
-                    config_JSON = await 读取config_JSON(env, host, userID);
+                    请求状态.config_JSON = await 读取请求状态.config_JSON(env, host, userID);
 
                     if (访问路径 === 'admin/init') {// 重置配置为默认值
                         try {
-                            config_JSON = await 读取config_JSON(env, host, userID, true);
-                            ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Init_Config', config_JSON));
-                            config_JSON.init = '配置已重置为默认值';
-                            return new Response(JSON.stringify(config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+                            请求状态.config_JSON = await 读取请求状态.config_JSON(env, host, userID, true);
+                            ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Init_Config', 请求状态.config_JSON));
+                            请求状态.config_JSON.init = '配置已重置为默认值';
+                            return new Response(JSON.stringify(请求状态.config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                         } catch (err) {
                             const errorResponse = { msg: '配置重置失败，失败原因：' + err.message, error: err.message };
                             return new Response(JSON.stringify(errorResponse, null, 2), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
@@ -114,7 +113,7 @@ export default {
 
                                 // 保存到 KV
                                 await env.KV.put('config.json', JSON.stringify(newConfig, null, 2));
-                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', config_JSON));
+                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', 请求状态.config_JSON));
                                 return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                             } catch (error) {
                                 console.error('保存配置失败:', error);
@@ -140,7 +139,7 @@ export default {
 
                                 // 保存到 KV
                                 await env.KV.put('cf.json', JSON.stringify(CF_JSON, null, 2));
-                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', config_JSON));
+                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', 请求状态.config_JSON));
                                 return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                             } catch (error) {
                                 console.error('保存配置失败:', error);
@@ -156,7 +155,7 @@ export default {
                                     if (!newConfig.BotToken || !newConfig.ChatID) return new Response(JSON.stringify({ error: '配置不完整' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                                     await env.KV.put('tg.json', JSON.stringify(newConfig, null, 2));
                                 }
-                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', config_JSON));
+                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', 请求状态.config_JSON));
                                 return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                             } catch (error) {
                                 console.error('保存配置失败:', error);
@@ -166,7 +165,7 @@ export default {
                             try {
                                 const customIPs = await request.text();
                                 await env.KV.put('ADD.txt', customIPs);// 保存到 KV
-                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Custom_IPs', config_JSON));
+                                ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Custom_IPs', 请求状态.config_JSON));
                                 return new Response(JSON.stringify({ success: true, message: '自定义IP已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                             } catch (error) {
                                 console.error('保存自定义IP失败:', error);
@@ -174,16 +173,16 @@ export default {
                             }
                         } else return new Response(JSON.stringify({ error: '不支持的POST请求路径' }), { status: 404, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                     } else if (访问路径 === 'admin/config.json') {// 处理 admin/config.json 请求，返回JSON
-                        return new Response(JSON.stringify(config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json' } });
+                        return new Response(JSON.stringify(请求状态.config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json' } });
                     } else if (区分大小写访问路径 === 'admin/ADD.txt') {// 处理 admin/ADD.txt 请求，返回本地优选IP
                         let 本地优选IP = await env.KV.get('ADD.txt') || 'null';
-                        if (本地优选IP == 'null') 本地优选IP = (await 生成随机IP(request, config_JSON.优选订阅生成.本地IP库.随机数量, config_JSON.优选订阅生成.本地IP库.指定端口))[1];
+                        if (本地优选IP == 'null') 本地优选IP = (await 生成随机IP(request, 请求状态.config_JSON.优选订阅生成.本地IP库.随机数量, 请求状态.config_JSON.优选订阅生成.本地IP库.指定端口))[1];
                         return new Response(本地优选IP, { status: 200, headers: { 'Content-Type': 'text/plain;charset=utf-8', 'asn': request.cf.asn } });
                     } else if (访问路径 === 'admin/cf.json') {// CF配置文件
                         return new Response(JSON.stringify(request.cf, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
                     }
 
-                    ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Admin_Login', config_JSON));
+                    ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Admin_Login', 请求状态.config_JSON));
                     return fetch(Pages静态页面 + '/admin');
                 } else if (访问路径 === 'logout' || uuidRegex.test(访问路径)) {//清除cookie并跳转到登录页面
                     const 响应 = new Response('重定向中...', { status: 302, headers: { 'Location': '/login' } });
@@ -192,8 +191,8 @@ export default {
                 } else if (访问路径 === 'sub') {//处理订阅请求
                     const 订阅TOKEN = await MD5MD5(host + userID);
                     if (url.searchParams.get('token') === 订阅TOKEN) {
-                        config_JSON = await 读取config_JSON(env, host, userID);
-                        ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Get_SUB', config_JSON));
+                        请求状态.config_JSON = await 读取请求状态.config_JSON(env, host, userID);
+                        ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Get_SUB', 请求状态.config_JSON));
                         const ua = UA.toLowerCase();
                         const expire = 4102329600;//2099-12-31 到期时间
                         const now = Date.now();
@@ -201,14 +200,14 @@ export default {
                         today.setHours(0, 0, 0, 0);
                         const UD = Math.floor(((now - today.getTime()) / 86400000) * 24 * 1099511627776 / 2);
                         let pagesSum = UD, workersSum = UD, total = 24 * 1099511627776;
-                        if (config_JSON.CF.Usage.success) {
-                            pagesSum = config_JSON.CF.Usage.pages;
-                            workersSum = config_JSON.CF.Usage.workers;
-                            total = Number.isFinite(config_JSON.CF.Usage.max) ? (config_JSON.CF.Usage.max / 1000) * 1024 : 1024 * 100;
+                        if (请求状态.config_JSON.CF.Usage.success) {
+                            pagesSum = 请求状态.config_JSON.CF.Usage.pages;
+                            workersSum = 请求状态.config_JSON.CF.Usage.workers;
+                            total = Number.isFinite(请求状态.config_JSON.CF.Usage.max) ? (请求状态.config_JSON.CF.Usage.max / 1000) * 1024 : 1024 * 100;
                         }
                         const responseHeaders = {
                             "content-type": "text/plain; charset=utf-8",
-                            "Profile-Update-Interval": config_JSON.优选订阅生成.SUBUpdateTime,
+                            "Profile-Update-Interval": 请求状态.config_JSON.优选订阅生成.SUBUpdateTime,
                             "Profile-web-page-url": url.protocol + '//' + url.host + '/admin',
                             "Subscription-Userinfo": `upload=${pagesSum}; download=${workersSum}; total=${total}; expire=${expire}`,
                             "Cache-Control": "no-store",
@@ -230,15 +229,15 @@ export default {
                                                     ? 'loon'
                                                     : 'mixed';
 
-                        if (!ua.includes('mozilla')) responseHeaders["Content-Disposition"] = `attachment; filename*=utf-8''${encodeURIComponent(config_JSON.优选订阅生成.SUBNAME)}`;
-                        const 协议类型 = (url.searchParams.has('surge') || ua.includes('surge')) ? 'tro' + 'jan' : config_JSON.协议类型;
+                        if (!ua.includes('mozilla')) responseHeaders["Content-Disposition"] = `attachment; filename*=utf-8''${encodeURIComponent(请求状态.config_JSON.优选订阅生成.SUBNAME)}`;
+                        const 协议类型 = (url.searchParams.has('surge') || ua.includes('surge')) ? 'tro' + 'jan' : 请求状态.config_JSON.协议类型;
                         let 订阅内容 = '';
                         if (订阅类型 === 'mixed') {
-                            const TLS分片参数 = config_JSON.TLS分片 == 'Shadowrocket' ? `&fragment=${encodeURIComponent('1,40-60,30-50,tlshello')}` : config_JSON.TLS分片 == 'Happ' ? `&fragment=${encodeURIComponent('3,1,tlshello')}` : '';
-                            let 完整优选IP = [], 其他节点LINK = '', 反代IP池 = [];
+                            const TLS分片参数 = 请求状态.config_JSON.TLS分片 == 'Shadowrocket' ? `&fragment=${encodeURIComponent('1,40-60,30-50,tlshello')}` : 请求状态.config_JSON.TLS分片 == 'Happ' ? `&fragment=${encodeURIComponent('3,1,tlshello')}` : '';
+                            let 完整优选IP = [], 其他节点LINK = '', 请求状态.反代IP池 = [];
 
-                            if (!url.searchParams.has('sub') && config_JSON.优选订阅生成.local) { // 本地生成订阅
-                                const 完整优选列表 = config_JSON.优选订阅生成.本地IP库.随机IP ? (await 生成随机IP(request, config_JSON.优选订阅生成.本地IP库.随机数量, config_JSON.优选订阅生成.本地IP库.指定端口))[0] : await env.KV.get('ADD.txt') ? await 整理成数组(await env.KV.get('ADD.txt')) : (await 生成随机IP(request, config_JSON.优选订阅生成.本地IP库.随机数量, config_JSON.优选订阅生成.本地IP库.指定端口))[0];
+                            if (!url.searchParams.has('sub') && 请求状态.config_JSON.优选订阅生成.local) { // 本地生成订阅
+                                const 完整优选列表 = 请求状态.config_JSON.优选订阅生成.本地IP库.随机IP ? (await 生成随机IP(request, 请求状态.config_JSON.优选订阅生成.本地IP库.随机数量, 请求状态.config_JSON.优选订阅生成.本地IP库.指定端口))[0] : await env.KV.get('ADD.txt') ? await 整理成数组(await env.KV.get('ADD.txt')) : (await 生成随机IP(request, 请求状态.config_JSON.优选订阅生成.本地IP库.随机数量, 请求状态.config_JSON.优选订阅生成.本地IP库.指定端口))[0];
                                 const 优选API = [], 优选IP = [], 其他节点 = [];
                                 for (const 元素 of 完整优选列表) {
                                     if (元素.toLowerCase().startsWith('sub://')) {
@@ -246,8 +245,8 @@ export default {
                                     } else {
                                         const subMatch = 元素.match(/sub\s*=\s*([^\s&#]+)/i);
                                         if (subMatch && subMatch[1].trim().includes('.')) {
-                                            const 优选IP作为反代IP = 元素.toLowerCase().includes('proxyip=true');
-                                            if (优选IP作为反代IP) 优选API.push('sub://' + subMatch[1].trim() + "?proxyip=true" + (元素.includes('#') ? ('#' + 元素.split('#')[1]) : ''));
+                                            const 优选IP作为请求状态.反代IP = 元素.toLowerCase().includes('proxyip=true');
+                                            if (优选IP作为请求状态.反代IP) 优选API.push('sub://' + subMatch[1].trim() + "?proxyip=true" + (元素.includes('#') ? ('#' + 元素.split('#')[1]) : ''));
                                             else 优选API.push('sub://' + subMatch[1].trim() + (元素.includes('#') ? ('#' + 元素.split('#')[1]) : ''));
                                         } else if (元素.toLowerCase().startsWith('https://')) {
                                             优选API.push(元素);
@@ -265,15 +264,15 @@ export default {
                                 const 合并其他节点数组 = [...new Set(其他节点.concat(请求优选API内容[1]))];
                                 其他节点LINK = 合并其他节点数组.length > 0 ? 合并其他节点数组.join('\n') + '\n' : '';
                                 const 优选API的IP = 请求优选API内容[0];
-                                反代IP池 = 请求优选API内容[3] || [];
+                                请求状态.反代IP池 = 请求优选API内容[3] || [];
                                 完整优选IP = [...new Set(优选IP.concat(优选API的IP))];
                             } else { // 优选订阅生成器
-                                let 优选订阅生成器HOST = url.searchParams.get('sub') || config_JSON.优选订阅生成.SUB;
+                                let 优选订阅生成器HOST = url.searchParams.get('sub') || 请求状态.config_JSON.优选订阅生成.SUB;
                                 const [优选生成器IP数组, 优选生成器其他节点] = await 获取优选订阅生成器数据(优选订阅生成器HOST);
                                 完整优选IP = 完整优选IP.concat(优选生成器IP数组);
                                 其他节点LINK += 优选生成器其他节点;
                             }
-                            const ECHLINK参数 = config_JSON.ECH ? `&ech=${encodeURIComponent((config_JSON.ECHConfig.SNI ? config_JSON.ECHConfig.SNI + '+' : '') + config_JSON.ECHConfig.DNS)}` : '';
+                            const ECHLINK参数 = 请求状态.config_JSON.ECH ? `&ech=${encodeURIComponent((请求状态.config_JSON.ECHConfig.SNI ? 请求状态.config_JSON.ECHConfig.SNI + '+' : '') + 请求状态.config_JSON.ECHConfig.DNS)}` : '';
                             const isLoonOrSurge = ua.includes('loon') || ua.includes('surge');
                             订阅内容 = 其他节点LINK + 完整优选IP.map(原始地址 => {
                                 // 统一正则: 匹配 域名/IPv4/IPv6地址 + 可选端口 + 可选备注
@@ -296,37 +295,37 @@ export default {
                                     return null;
                                 }
 
-                                let 完整节点路径 = config_JSON.完整节点路径;
-                                if (反代IP池.length > 0) {
-                                    const 匹配到的反代IP = 反代IP池.find(p => p.includes(节点地址));
-                                    if (匹配到的反代IP) 完整节点路径 = (`${config_JSON.PATH}/proxyip=${匹配到的反代IP}`).replace(/\/\//g, '/') + (config_JSON.启用0RTT ? '?ed=2560' : '');
+                                let 完整节点路径 = 请求状态.config_JSON.完整节点路径;
+                                if (请求状态.反代IP池.length > 0) {
+                                    const 匹配到的请求状态.反代IP = 请求状态.反代IP池.find(p => p.includes(节点地址));
+                                    if (匹配到的请求状态.反代IP) 完整节点路径 = (`${请求状态.config_JSON.PATH}/proxyip=${匹配到的请求状态.反代IP}`).replace(/\/\//g, '/') + (请求状态.config_JSON.启用0RTT ? '?ed=2560' : '');
                                 }
                                 if (isLoonOrSurge) 完整节点路径 = 完整节点路径.replace(/,/g, '%2C');
 
-                                return `${协议类型}://00000000-0000-4000-8000-000000000000@${节点地址}:${节点端口}?security=tls&type=${config_JSON.传输协议 + ECHLINK参数}&host=example.com&fp=${config_JSON.Fingerprint}&sni=example.com&path=${encodeURIComponent(config_JSON.随机路径 ? 随机路径(完整节点路径) : 完整节点路径) + TLS分片参数}&encryption=none${config_JSON.跳过证书验证 ? '&insecure=1&allowInsecure=1' : ''}#${encodeURIComponent(节点备注)}`;
+                                return `${协议类型}://00000000-0000-4000-8000-000000000000@${节点地址}:${节点端口}?security=tls&type=${请求状态.config_JSON.传输协议 + ECHLINK参数}&host=example.com&fp=${请求状态.config_JSON.Fingerprint}&sni=example.com&path=${encodeURIComponent(请求状态.config_JSON.随机路径 ? 随机路径(完整节点路径) : 完整节点路径) + TLS分片参数}&encryption=none${请求状态.config_JSON.跳过证书验证 ? '&insecure=1&allowInsecure=1' : ''}#${encodeURIComponent(节点备注)}`;
                             }).filter(item => item !== null).join('\n');
                         } else { // 订阅转换
-                            const 订阅转换URL = `${config_JSON.订阅转换配置.SUBAPI}/sub?target=${订阅类型}&url=${encodeURIComponent(url.protocol + '//' + url.host + '/sub?target=mixed&token=' + 订阅TOKEN + (url.searchParams.has('sub') && url.searchParams.get('sub') != '' ? `&sub=${url.searchParams.get('sub')}` : ''))}&config=${encodeURIComponent(config_JSON.订阅转换配置.SUBCONFIG)}&emoji=${config_JSON.订阅转换配置.SUBEMOJI}&scv=${config_JSON.跳过证书验证}`;
+                            const 订阅转换URL = `${请求状态.config_JSON.订阅转换配置.SUBAPI}/sub?target=${订阅类型}&url=${encodeURIComponent(url.protocol + '//' + url.host + '/sub?target=mixed&token=' + 订阅TOKEN + (url.searchParams.has('sub') && url.searchParams.get('sub') != '' ? `&sub=${url.searchParams.get('sub')}` : ''))}&config=${encodeURIComponent(请求状态.config_JSON.订阅转换配置.SUBCONFIG)}&emoji=${请求状态.config_JSON.订阅转换配置.SUBEMOJI}&scv=${请求状态.config_JSON.跳过证书验证}`;
                             try {
                                 const response = await fetch(订阅转换URL, { headers: { 'User-Agent': 'Subconverter for ' + 订阅类型 + ' edge' + 'tunnel(https://github.com/cmliu/edge' + 'tunnel)' } });
                                 if (response.ok) {
                                     订阅内容 = await response.text();
-                                    if (url.searchParams.has('surge') || ua.includes('surge')) 订阅内容 = Surge订阅配置文件热补丁(订阅内容, url.protocol + '//' + url.host + '/sub?token=' + 订阅TOKEN + '&surge', config_JSON);
+                                    if (url.searchParams.has('surge') || ua.includes('surge')) 订阅内容 = Surge订阅配置文件热补丁(订阅内容, url.protocol + '//' + url.host + '/sub?token=' + 订阅TOKEN + '&surge', 请求状态.config_JSON);
                                 } else return new Response('订阅转换后端异常：' + response.statusText, { status: response.status });
                             } catch (error) {
                                 return new Response('订阅转换后端异常：' + error.message, { status: 403 });
                             }
                         }
 
-                        if (!ua.includes('subconverter')) 订阅内容 = await 批量替换域名(订阅内容.replace(/00000000-0000-4000-8000-000000000000/g, config_JSON.UUID), config_JSON.HOSTS)
+                        if (!ua.includes('subconverter')) 订阅内容 = await 批量替换域名(订阅内容.replace(/00000000-0000-4000-8000-000000000000/g, 请求状态.config_JSON.UUID), 请求状态.config_JSON.HOSTS)
 
                         if (订阅类型 === 'mixed' && (!ua.includes('mozilla') || url.searchParams.has('b64') || url.searchParams.has('base64'))) 订阅内容 = btoa(订阅内容);
 
                         if (订阅类型 === 'singbox') {
-                            订阅内容 = Singbox订阅配置文件热补丁(订阅内容, config_JSON.UUID, config_JSON.Fingerprint, config_JSON.ECH ? await getECH(config_JSON.ECHConfig.SNI || host) : null);
+                            订阅内容 = Singbox订阅配置文件热补丁(订阅内容, 请求状态.config_JSON.UUID, 请求状态.config_JSON.Fingerprint, 请求状态.config_JSON.ECH ? await getECH(请求状态.config_JSON.ECHConfig.SNI || host) : null);
                             responseHeaders["content-type"] = 'application/json; charset=utf-8';
                         } else if (订阅类型 === 'clash') {
-                            订阅内容 = Clash订阅配置文件热补丁(订阅内容, config_JSON.UUID, config_JSON.ECH, config_JSON.HOSTS, config_JSON.ECHConfig.SNI, config_JSON.ECHConfig.DNS);
+                            订阅内容 = Clash订阅配置文件热补丁(订阅内容, 请求状态.config_JSON.UUID, 请求状态.config_JSON.ECH, 请求状态.config_JSON.HOSTS, 请求状态.config_JSON.ECHConfig.SNI, 请求状态.config_JSON.ECHConfig.DNS);
                             responseHeaders["content-type"] = 'application/x-yaml; charset=utf-8';
                         }
                         return new Response(订阅内容, { status: 200, headers: responseHeaders });
@@ -338,8 +337,8 @@ export default {
                 } else if (访问路径 === 'robots.txt') return new Response('User-agent: *\nDisallow: /', { status: 200, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } });
             } else if (!envUUID) return fetch(Pages静态页面 + '/noKV').then(r => { const headers = new Headers(r.headers); headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate'); headers.set('Pragma', 'no-cache'); headers.set('Expires', '0'); return new Response(r.body, { status: 404, statusText: r.statusText, headers }); });
         } else if (管理员密码) {// ws代理
-            await 反代参数获取(request);
-            return await 处理WS请求(request, userID);
+            await 反代参数获取(request, 请求状态);
+            return await 处理WS请求(request, userID, 请求状态);
         }
 
         let 伪装页URL = env.URL || 'nginx';
@@ -369,7 +368,7 @@ export default {
     }
 };
 ///////////////////////////////////////////////////////////////////////WS传输数据///////////////////////////////////////////////
-async function 处理WS请求(request, yourUUID) {
+async function 处理WS请求(request, yourUUID, 请求状态) {
     const wssPair = new WebSocketPair();
     const [clientSock, serverSock] = Object.values(wssPair);
     serverSock.accept();
@@ -403,7 +402,7 @@ async function 处理WS请求(request, yourUUID) {
             if (判断是否是木马) {
                 const { port, hostname, rawClientData } = 解析木马请求(chunk, yourUUID);
                 if (isSpeedTestSite(hostname)) throw new Error('Speedtest site is blocked');
-                await forwardataTCP(hostname, port, rawClientData, serverSock, null, remoteConnWrapper, yourUUID);
+                await forwardataTCP(hostname, port, rawClientData, serverSock, null, remoteConnWrapper, yourUUID, 请求状态);
             } else {
                 const { port, hostname, rawIndex, version, isUDP } = 解析魏烈思请求(chunk, yourUUID);
                 if (isSpeedTestSite(hostname)) throw new Error('Speedtest site is blocked');
@@ -414,7 +413,7 @@ async function 处理WS请求(request, yourUUID) {
                 const respHeader = new Uint8Array([version[0], 0]);
                 const rawData = chunk.slice(rawIndex);
                 if (isDnsQuery) return forwardataudp(rawData, serverSock, respHeader);
-                await forwardataTCP(hostname, port, rawData, serverSock, respHeader, remoteConnWrapper, yourUUID);
+                await forwardataTCP(hostname, port, rawData, serverSock, respHeader, remoteConnWrapper, yourUUID, 请求状态);
             }
         },
     })).catch((err) => {
@@ -518,14 +517,14 @@ function 解析魏烈思请求(chunk, token) {
     if (!hostname) return { hasError: true, message: `Invalid address: ${addressType}` };
     return { hasError: false, addressType, port, hostname, isUDP, rawIndex: addrValIdx + addrLen, version };
 }
-async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnWrapper, yourUUID) {
-    console.log(`[TCP转发] 目标: ${host}:${portNum} | 反代IP: ${反代IP} | 反代兜底: ${启用反代兜底 ? '是' : '否'} | 反代类型: ${启用SOCKS5反代 || 'proxyip'} | 全局: ${启用SOCKS5全局反代 ? '是' : '否'}`);
+async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnWrapper, yourUUID, 请求状态) {
+    console.log(`[TCP转发] 目标: ${host}:${portNum} | 请求状态.反代IP: ${请求状态.反代IP} | 反代兜底: ${请求状态.启用反代兜底 ? '是' : '否'} | 反代类型: ${请求状态.启用SOCKS5反代 || 'proxyip'} | 全局: ${请求状态.启用SOCKS5全局反代 ? '是' : '否'}`);
 
     async function connectDirect(address, port, data, 所有反代数组 = null, 反代兜底 = true) {
         let remoteSock;
         if (所有反代数组 && 所有反代数组.length > 0) {
             for (let i = 0; i < 所有反代数组.length; i++) {
-                const 反代数组索引 = (缓存反代数组索引 + i) % 所有反代数组.length;
+                const 反代数组索引 = (请求状态.缓存反代数组索引 + i) % 所有反代数组.length;
                 const [反代地址, 反代端口] = 所有反代数组[反代数组索引];
                 try {
                     console.log(`[反代连接] 尝试连接到: ${反代地址}:${反代端口} (索引: ${反代数组索引})`);
@@ -539,7 +538,7 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
                     await testWriter.write(data);
                     testWriter.releaseLock();
                     console.log(`[反代连接] 成功连接到: ${反代地址}:${反代端口}`);
-                    缓存反代数组索引 = 反代数组索引;
+                    请求状态.缓存反代数组索引 = 反代数组索引;
                     return remoteSock;
                 } catch (err) {
                     console.log(`[反代连接] 连接失败: ${反代地址}:${反代端口}, 错误: ${err.message}`);
@@ -557,30 +556,30 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
             return remoteSock;
         } else {
             closeSocketQuietly(ws);
-            throw new Error('[反代连接] 所有反代连接失败，且未启用反代兜底，连接终止。');
+            throw new Error('[反代连接] 所有反代连接失败，且未请求状态.启用反代兜底，连接终止。');
         }
     }
 
     async function connecttoPry() {
         let newSocket;
-        if (启用SOCKS5反代 === 'socks5') {
+        if (请求状态.启用SOCKS5反代 === 'socks5') {
             console.log(`[SOCKS5代理] 代理到: ${host}:${portNum}`);
-            newSocket = await socks5Connect(host, portNum, rawData);
-        } else if (启用SOCKS5反代 === 'http' || 启用SOCKS5反代 === 'https') {
+            newSocket = await socks5Connect(host, portNum, rawData, 请求状态.parsedSocks5Address);
+        } else if (请求状态.启用SOCKS5反代 === 'http' || 请求状态.启用SOCKS5反代 === 'https') {
             console.log(`[HTTP代理] 代理到: ${host}:${portNum}`);
-            newSocket = await httpConnect(host, portNum, rawData);
+            newSocket = await httpConnect(host, portNum, rawData, 请求状态.parsedSocks5Address);
         } else {
             console.log(`[反代连接] 代理到: ${host}:${portNum}`);
-            const 所有反代数组 = await 解析地址端口(反代IP, host, yourUUID);
-            newSocket = await connectDirect(atob('UFJPWFlJUC50cDEuMDkwMjI3Lnh5eg=='), 1, rawData, 所有反代数组, 启用反代兜底);
+            const 所有反代数组 = await 解析地址端口(请求状态.反代IP, host, yourUUID, 请求状态);
+            newSocket = await connectDirect(atob('UFJPWFlJUC50cDEuMDkwMjI3Lnh5eg=='), 1, rawData, 所有反代数组, 请求状态.启用反代兜底);
         }
         remoteConnWrapper.socket = newSocket;
         newSocket.closed.catch(() => { }).finally(() => closeSocketQuietly(ws));
         connectStreams(newSocket, ws, respHeader, null);
     }
 
-    const 验证SOCKS5白名单 = (addr) => SOCKS5白名单.some(p => new RegExp(`^${p.replace(/\*/g, '.*')}$`, 'i').test(addr));
-    if (启用SOCKS5反代 && (启用SOCKS5全局反代 || 验证SOCKS5白名单(host))) {
+    const 验证请求状态.SOCKS5白名单 = (addr) => 请求状态.SOCKS5白名单.some(p => new RegExp(`^${p.replace(/\*/g, '.*')}$`, 'i').test(addr));
+    if (请求状态.启用SOCKS5反代 && (请求状态.启用SOCKS5全局反代 || 验证请求状态.SOCKS5白名单(host))) {
         console.log(`[TCP转发] 启用 SOCKS5/HTTP 全局代理`);
         try {
             await connecttoPry();
@@ -720,7 +719,7 @@ function base64ToArray(b64Str) {
     }
 }
 ///////////////////////////////////////////////////////SOCKS5/HTTP函数///////////////////////////////////////////////
-async function socks5Connect(targetHost, targetPort, initialData) {
+async function socks5Connect(targetHost, targetPort, initialData, parsedSocks5Address) {
     const { username, password, hostname, port } = parsedSocks5Address;
     const socket = connect({ hostname, port }), writer = socket.writable.getWriter(), reader = socket.readable.getReader();
     try {
@@ -756,7 +755,7 @@ async function socks5Connect(targetHost, targetPort, initialData) {
     }
 }
 
-async function httpConnect(targetHost, targetPort, initialData) {
+async function httpConnect(targetHost, targetPort, initialData, parsedSocks5Address) {
     const { username, password, hostname, port } = parsedSocks5Address;
     const socket = connect({ hostname, port }), writer = socket.writable.getWriter(), reader = socket.readable.getReader();
     try {
@@ -1493,7 +1492,8 @@ async function getECH(host) {
     }
 }
 
-async function 读取config_JSON(env, hostname, userID, 重置配置 = false) {
+async function 读取config_JSON(env, hostname, userID, 重置配置 = false, 请求状态) {
+    let config_JSON;
     //const host = 随机替换通配符(hostname);
     const _p = atob("UFJPWFlJUA==");
     const host = hostname, CM_DoH = "https://doh.cmliussss.net/CMLiussss", 占位符 = '{{IP:PORT}}', 初始化开始时间 = performance.now(), 默认配置JSON = {
@@ -1534,10 +1534,10 @@ async function 读取config_JSON(env, hostname, userID, 重置配置 = false) {
         反代: {
             [_p]: "auto",
             SOCKS5: {
-                启用: 启用SOCKS5反代,
-                全局: 启用SOCKS5全局反代,
-                账号: 我的SOCKS5账号,
-                白名单: SOCKS5白名单,
+                启用: 请求状态.启用SOCKS5反代,
+                全局: 请求状态.启用SOCKS5全局反代,
+                账号: 请求状态.我的SOCKS5账号,
+                白名单: 请求状态.SOCKS5白名单,
             },
             路径模板: {
                 [_p]: "proxyip=" + 占位符,
@@ -1993,22 +1993,22 @@ async function 请求优选API(urls, 默认端口 = '443', 超时时间 = 3000) 
     return [Array.from(results), LINK数组, 需要订阅转换订阅URLs, Array.from(反代IP池)];
 }
 
-async function 反代参数获取(request) {
+async function 反代参数获取(request, 请求状态) {
     const url = new URL(request.url);
     const { searchParams } = url, pathname = decodeURIComponent(url.pathname);
     const pathLower = pathname.toLowerCase();
 
     // 初始化
-    我的SOCKS5账号 = searchParams.get('socks5') || searchParams.get('http') || null;
-    启用SOCKS5全局反代 = searchParams.has('globalproxy') || false;
+    请求状态.我的SOCKS5账号 = searchParams.get('socks5') || searchParams.get('http') || null;
+    请求状态.启用SOCKS5全局反代 = searchParams.has('globalproxy') || false;
 
     // 辅助函数：解析代理协议URL (socks5://... 或 http://...)
     const 解析代理URL = (proxyUrl, 默认全局 = true) => {
         const protocolMatch = proxyUrl.match(/^(socks5|http):\/\/(.+)$/i);
         if (!protocolMatch) return false;
-        启用SOCKS5反代 = protocolMatch[1].toLowerCase();
-        我的SOCKS5账号 = protocolMatch[2].split('/')[0];
-        启用SOCKS5全局反代 = 默认全局 || 启用SOCKS5全局反代;
+        请求状态.启用SOCKS5反代 = protocolMatch[1].toLowerCase();
+        请求状态.我的SOCKS5账号 = protocolMatch[2].split('/')[0];
+        请求状态.启用SOCKS5全局反代 = 默认全局 || 请求状态.启用SOCKS5全局反代;
         return true;
     };
 
@@ -2043,8 +2043,8 @@ async function 反代参数获取(request) {
         if (解析代理URL(路参IP)) { /* 继续到下方统一解析 */ }
         else {
             // 否则作为 IP 反代
-            反代IP = 路参IP;
-            启用反代兜底 = false;
+            请求状态.反代IP = 路参IP;
+            请求状态.启用反代兜底 = false;
             return;
         }
     }
@@ -2053,16 +2053,16 @@ async function 反代参数获取(request) {
     // ==================== 第二步：处理路径中的 SOCKS5/HTTP 协议关键词 ====================
     // 匹配：/socks5://..., /socks://.., /http://...
     else if ((socksMatch = pathname.match(/\/(socks5?|http):\/?\/?([^/?#\s]+)/i))) {
-        启用SOCKS5反代 = socksMatch[1].toLowerCase() === 'http' ? 'http' : 'socks5';
-        我的SOCKS5账号 = socksMatch[2].split('/')[0];
-        启用SOCKS5全局反代 = true;
+        请求状态.启用SOCKS5反代 = socksMatch[1].toLowerCase() === 'http' ? 'http' : 'socks5';
+        请求状态.我的SOCKS5账号 = socksMatch[2].split('/')[0];
+        请求状态.启用SOCKS5全局反代 = true;
     }
     // 匹配：/socks5=..., /s5=..., /gs5=..., /http=..., /ghttp=...
     else if ((socksMatch = pathname.match(/\/(g?s5|socks5|g?http)=([^/?#\s]+)/i))) {
         const type = socksMatch[1].toLowerCase();
-        我的SOCKS5账号 = socksMatch[2].split('/')[0];
-        启用SOCKS5反代 = type.includes('http') ? 'http' : 'socks5';
-        启用SOCKS5全局反代 = type.startsWith('g') || 启用SOCKS5全局反代;
+        请求状态.我的SOCKS5账号 = socksMatch[2].split('/')[0];
+        请求状态.启用SOCKS5反代 = type.includes('http') ? 'http' : 'socks5';
+        请求状态.启用SOCKS5全局反代 = type.startsWith('g') || 请求状态.启用SOCKS5全局反代;
     }
 
     // ==================== 第三步：处理路径中的 proxyip/pyip/ip ====================
@@ -2071,22 +2071,22 @@ async function 反代参数获取(request) {
         // proxyip 值以 socks5:// 或 http:// 开头，视为对应协议处理
         if (!解析代理URL(路参IP)) {
             // 否则作为 IP 反代
-            反代IP = 路参IP;
-            启用反代兜底 = false;
+            请求状态.反代IP = 路参IP;
+            请求状态.启用反代兜底 = false;
             return;
         }
     }
 
     // 统一解析SOCKS5地址
-    if (我的SOCKS5账号) {
+    if (请求状态.我的SOCKS5账号) {
         try {
-            parsedSocks5Address = await 获取SOCKS5账号(我的SOCKS5账号);
-            启用SOCKS5反代 = searchParams.get('http') ? 'http' : (启用SOCKS5反代 || 'socks5');
+            请求状态.parsedSocks5Address = await 获取SOCKS5账号(请求状态.我的SOCKS5账号);
+            请求状态.启用SOCKS5反代 = searchParams.get('http') ? 'http' : (请求状态.启用SOCKS5反代 || 'socks5');
         } catch (err) {
             console.error('解析SOCKS5地址失败:', err.message);
-            启用SOCKS5反代 = null;
+            请求状态.启用SOCKS5反代 = null;
         }
-    } else 启用SOCKS5反代 = null;
+    } else 请求状态.启用SOCKS5反代 = null;
 }
 
 async function 获取SOCKS5账号(address) {
@@ -2215,8 +2215,8 @@ function sha224(s) {
     return hex;
 }
 
-async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com', UUID = '00000000-0000-4000-8000-000000000000') {
-    if (!缓存反代IP || !缓存反代解析数组 || 缓存反代IP !== proxyIP) {
+async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com', UUID = '00000000-0000-4000-8000-000000000000', 请求状态) {
+    if (!请求状态.缓存反代IP || !请求状态.缓存反代解析数组 || 请求状态.缓存反代IP !== proxyIP) {
         proxyIP = proxyIP.toLowerCase();
 
         function 解析地址端口字符串(str) {
@@ -2306,21 +2306,22 @@ async function 解析地址端口(proxyIP, 目标域名 = 'dash.cloudflare.com',
         let 随机种子 = [...(目标根域名 + UUID)].reduce((a, c) => a + c.charCodeAt(0), 0);
         console.log(`[反代解析] 随机种子: ${随机种子}\n目标站点: ${目标根域名}`)
         const 洗牌后 = [...排序后数组].sort(() => (随机种子 = (随机种子 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5);
-        缓存反代解析数组 = 洗牌后.slice(0, 8);
-        console.log(`[反代解析] 解析完成 总数: ${缓存反代解析数组.length}个\n${缓存反代解析数组.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
-        缓存反代IP = proxyIP;
-    } else console.log(`[反代解析] 读取缓存 总数: ${缓存反代解析数组.length}个\n${缓存反代解析数组.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
-    return 缓存反代解析数组;
+        请求状态.缓存反代解析数组 = 洗牌后.slice(0, 8);
+        console.log(`[反代解析] 解析完成 总数: ${请求状态.缓存反代解析数组.length}个\n${请求状态.缓存反代解析数组.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
+        请求状态.缓存反代IP = proxyIP;
+    } else console.log(`[反代解析] 读取缓存 总数: ${请求状态.缓存反代解析数组.length}个\n${请求状态.缓存反代解析数组.map(([ip, port], index) => `${index + 1}. ${ip}:${port}`).join('\n')}`);
+    return 请求状态.缓存反代解析数组;
 }
 
 async function SOCKS5可用性验证(代理协议 = 'socks5', 代理参数) {
     const startTime = Date.now();
+    let parsedSocks5Address;
     try { parsedSocks5Address = await 获取SOCKS5账号(代理参数); } catch (err) { return { success: false, error: err.message, proxy: 代理协议 + "://" + 代理参数, responseTime: Date.now() - startTime }; }
     const { username, password, hostname, port } = parsedSocks5Address;
     const 完整代理参数 = username && password ? `${username}:${password}@${hostname}:${port}` : `${hostname}:${port}`;
     try {
         const initialData = new Uint8Array(0);
-        const tcpSocket = 代理协议 == 'socks5' ? await socks5Connect('check.socks5.090227.xyz', 80, initialData) : await httpConnect('check.socks5.090227.xyz', 80, initialData);
+        const tcpSocket = 代理协议 == 'socks5' ? await socks5Connect('check.socks5.090227.xyz', 80, initialData, parsedSocks5Address) : await httpConnect('check.socks5.090227.xyz', 80, initialData, parsedSocks5Address);
         if (!tcpSocket) return { success: false, error: '无法连接到代理服务器', proxy: 代理协议 + "://" + 完整代理参数, responseTime: Date.now() - startTime };
         try {
             const writer = tcpSocket.writable.getWriter(), encoder = new TextEncoder();
